@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2048</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700;800&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: #1a1a2e;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    color: #fff;
+  }
+  h1 { font-size: 3.5rem; font-weight: 800; letter-spacing: -2px; color: #f5c36d; line-height: 1; }
+  .header { width: 100%; max-width: 460px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .scores { display: flex; gap: 10px; }
+  .score-box { background: #2d2d4e; border-radius: 8px; padding: 8px 18px; text-align: center; min-width: 80px; }
+  .score-label { font-size: 11px; font-weight: 600; color: #9090b0; text-transform: uppercase; letter-spacing: 1px; }
+  .score-val { font-size: 1.5rem; font-weight: 700; color: #f5c36d; }
+  .btn-new { background: #f5c36d; color: #1a1a2e; border: none; border-radius: 8px; padding: 10px 18px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px; cursor: pointer; transition: background 0.15s, transform 0.1s; letter-spacing: 0.5px; }
+  .btn-new:hover { background: #ffd98a; }
+  .btn-new:active { transform: scale(0.97); }
+  .subtitle { width: 100%; max-width: 460px; font-size: 13px; color: #6060a0; margin-bottom: 18px; }
+  .board-wrap { position: relative; width: 460px; max-width: 100%; }
+  #board { background: #16213e; border-radius: 12px; padding: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; aspect-ratio: 1; position: relative; touch-action: none; }
+  .cell-bg { background: #0f3460; border-radius: 8px; width: 100%; aspect-ratio: 1; }
+  .tiles-layer { position: absolute; inset: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; pointer-events: none; }
+  .tile { border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-family: 'Space Grotesk', sans-serif; transition: transform 0.12s ease, opacity 0.12s ease; aspect-ratio: 1; width: 100%; animation: pop 0.15s ease; }
+  @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
+  .merged { animation: merge 0.18s ease; }
+  @keyframes merge { 0% { transform: scale(1); } 50% { transform: scale(1.22); } 100% { transform: scale(1); } }
+  .t2    { background:#1a4a6e; color:#b0d4ff; font-size:2rem; }
+  .t4    { background:#1a5a6e; color:#a0e4ff; font-size:2rem; }
+  .t8    { background:#0d7a7a; color:#aafff5; font-size:2rem; }
+  .t16   { background:#0a8a5a; color:#a0ffcc; font-size:1.8rem; }
+  .t32   { background:#0a8a30; color:#b0ffa0; font-size:1.8rem; }
+  .t64   { background:#5a7a00; color:#e0ff80; font-size:1.8rem; }
+  .t128  { background:#8a6000; color:#ffe080; font-size:1.5rem; }
+  .t256  { background:#8a4000; color:#ffc060; font-size:1.5rem; }
+  .t512  { background:#8a2000; color:#ff9040; font-size:1.5rem; }
+  .t1024 { background:#7a1050; color:#ff80c0; font-size:1.2rem; }
+  .t2048 { background:#5a0080; color:#e080ff; font-size:1.2rem; }
+  .thigh { background:#3a0080; color:#ff80ff; font-size:1rem; }
+  .overlay { display: none; position: absolute; inset: 0; background: rgba(16,16,40,0.88); border-radius: 12px; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 10; }
+  .overlay.show { display: flex; }
+  .overlay-title { font-size: 2.5rem; font-weight: 800; color: #f5c36d; }
+  .overlay-sub { font-size: 1rem; color: #9090c0; }
+  .overlay .btn-new { font-size: 16px; padding: 12px 28px; }
+  .controls { width: 100%; max-width: 460px; display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+  .arrow-btn { background: #2d2d4e; border: none; border-radius: 8px; color: #9090c0; font-size: 1.4rem; width: 48px; height: 48px; cursor: pointer; transition: background 0.12s, color 0.12s, transform 0.1s; display: flex; align-items: center; justify-content: center; }
+  .arrow-btn:hover { background: #3d3d6e; color: #f5c36d; }
+  .arrow-btn:active { transform: scale(0.94); }
+  .hint { margin-top: 10px; font-size: 12px; color: #6060a0; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>2048</h1>
+  <div class="scores">
+    <div class="score-box">
+      <div class="score-label">Score</div>
+      <div class="score-val" id="score">0</div>
+    </div>
+    <div class="score-box">
+      <div class="score-label">Mejor</div>
+      <div class="score-val" id="best">0</div>
+    </div>
+  </div>
+</div>
+
+<p class="subtitle">Combina fichas para llegar al <strong style="color:#f5c36d">2048</strong></p>
+
+<div class="board-wrap">
+  <div id="board"></div>
+  <div class="tiles-layer" id="tiles"></div>
+  <div class="overlay" id="overlay">
+    <div class="overlay-title" id="overlay-title">Game Over</div>
+    <div class="overlay-sub" id="overlay-sub">No hay más movimientos</div>
+    <button class="btn-new" onclick="startGame()">Jugar de nuevo</button>
+  </div>
+  <button class="btn-new" style="position:absolute;top:12px;right:12px;font-size:12px;padding:6px 12px;opacity:0.7;" onclick="startGame()">↺ Nuevo</button>
+</div>
+
+<div class="controls">
+  <button class="arrow-btn" onclick="move('left')" aria-label="izquierda">←</button>
+  <div style="display:flex;flex-direction:column;gap:8px;">
+    <button class="arrow-btn" onclick="move('up')" aria-label="arriba">↑</button>
+    <button class="arrow-btn" onclick="move('down')" aria-label="abajo">↓</button>
+  </div>
+  <button class="arrow-btn" onclick="move('right')" aria-label="derecha">→</button>
+</div>
+
+<p class="hint">Teclado: ← → ↑ ↓ &nbsp;|&nbsp; Swipe en móvil</p>
+
+<script>
+let grid, score, best = 0, won = false;
+
+function startGame() {
+  grid = Array.from({length:4}, () => Array(4).fill(0));
+  score = 0;
+  won = false;
+  addRandom();
+  addRandom();
+  updateScore();
+  renderBoard();
+  document.getElementById('overlay').classList.remove('show');
+}
+
+function addRandom() {
+  let empty = [];
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++) if(!grid[r][c]) empty.push([r,c]);
+  if(!empty.length) return;
+  let [r,c] = empty[Math.floor(Math.random()*empty.length)];
+  grid[r][c] = Math.random()<0.9 ? 2 : 4;
+}
+
+function updateScore() {
+  document.getElementById('score').textContent = score;
+  if(score > best) { best = score; document.getElementById('best').textContent = best; }
+}
+
+function renderBoard() {
+  const board = document.getElementById('board');
+  const tiles = document.getElementById('tiles');
+  board.innerHTML = '';
+  tiles.innerHTML = '';
+  for(let i=0;i<16;i++) {
+    const bg = document.createElement('div');
+    bg.className = 'cell-bg';
+    board.appendChild(bg);
+  }
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++) {
+    if(grid[r][c]) {
+      const t = document.createElement('div');
+      const v = grid[r][c];
+      t.className = 'tile ' + tileClass(v);
+      t.textContent = v;
+      t.style.gridRow = r+1;
+      t.style.gridColumn = c+1;
+      tiles.appendChild(t);
+    }
+  }
+}
+
+function tileClass(v) {
+  if(v<=2) return 't2';
+  if(v<=4) return 't4';
+  if(v<=8) return 't8';
+  if(v<=16) return 't16';
+  if(v<=32) return 't32';
+  if(v<=64) return 't64';
+  if(v<=128) return 't128';
+  if(v<=256) return 't256';
+  if(v<=512) return 't512';
+  if(v<=1024) return 't1024';
+  if(v<=2048) return 't2048';
+  return 'thigh';
+}
+
+function slideRow(row) {
+  let arr = row.filter(x=>x);
+  for(let i=0;i<arr.length-1;i++) {
+    if(arr[i]===arr[i+1]) {
+      arr[i]*=2;
+      score+=arr[i];
+      arr.splice(i+1,1);
+      i++;
+    }
+  }
+  while(arr.length<4) arr.push(0);
+  return arr;
+}
+
+function move(dir) {
+  let prev = JSON.stringify(grid);
+  let newGrid = JSON.parse(JSON.stringify(grid));
+  if(dir==='left') {
+    for(let r=0;r<4;r++) newGrid[r] = slideRow(newGrid[r]);
+  } else if(dir==='right') {
+    for(let r=0;r<4;r++) newGrid[r] = slideRow(newGrid[r].reverse()).reverse();
+  } else if(dir==='up') {
+    for(let c=0;c<4;c++) {
+      let col = [newGrid[0][c],newGrid[1][c],newGrid[2][c],newGrid[3][c]];
+      col = slideRow(col);
+      for(let r=0;r<4;r++) newGrid[r][c]=col[r];
+    }
+  } else if(dir==='down') {
+    for(let c=0;c<4;c++) {
+      let col = [newGrid[0][c],newGrid[1][c],newGrid[2][c],newGrid[3][c]].reverse();
+      col = slideRow(col).reverse();
+      for(let r=0;r<4;r++) newGrid[r][c]=col[r];
+    }
+  }
+  if(JSON.stringify(newGrid)!==prev) {
+    grid = newGrid;
+    addRandom();
+    updateScore();
+    renderBoard();
+    checkState();
+  }
+}
+
+function checkState() {
+  let flat = grid.flat();
+  if(!won && flat.includes(2048)) {
+    won = true;
+    showOverlay('¡Lo lograste!', '¡Alcanzaste el 2048! 🎉');
+    return;
+  }
+  if(flat.includes(0)) return;
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++) {
+    if(c<3 && grid[r][c]===grid[r][c+1]) return;
+    if(r<3 && grid[r][c]===grid[r+1][c]) return;
+  }
+  showOverlay('Game Over', 'No hay más movimientos');
+}
+
+function showOverlay(title, sub) {
+  document.getElementById('overlay-title').textContent = title;
+  document.getElementById('overlay-sub').textContent = sub;
+  document.getElementById('overlay').classList.add('show');
+}
+
+document.addEventListener('keydown', e => {
+  const map = { ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down' };
+  if(map[e.key]) { e.preventDefault(); move(map[e.key]); }
+});
+
+let tx=0, ty=0;
+document.getElementById('board').addEventListener('touchstart', e=>{
+  tx=e.touches[0].clientX; ty=e.touches[0].clientY;
+}, {passive:true});
+document.getElementById('board').addEventListener('touchend', e=>{
+  let dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)<20 && Math.abs(dy)<20) return;
+  if(Math.abs(dx)>Math.abs(dy)) move(dx>0?'right':'left');
+  else move(dy>0?'down':'up');
+}, {passive:true});
+
+startGame();
+</script>
+</body>
+</html>
